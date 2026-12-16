@@ -175,3 +175,89 @@ export async function generateMultimodalPost({ terminalLogs, base64Image }) {
   );
   process.exit(1);
 }
+
+export async function generateBrowserPost({ url, diagnostics, base64Image }) {
+  const configPath = path.join(os.homedir(), ".hype-cli.json");
+  const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
+  const apiKey = config.GEMINI_API_KEY;
+
+  if (!apiKey) {
+    console.error(
+      "\n❌ GEMINI_API_KEY is missing from your config. Run 'hype-cli auth <key>' again.",
+    );
+    process.exit(1);
+  }
+
+  const genAI = new GoogleGenerativeAI(apiKey);
+
+  const prompt = `
+  You are a Senior Frontend Engineer and Developer Advocate.
+  Analyze the attached screenshot and redacted DevTools diagnostics captured from: ${url}
+
+  Diagnostics (JSON):
+  ${JSON.stringify(diagnostics, null, 2)}
+
+  Output MUST be a valid JSON object with exactly two keys:
+  1. "diagnosis": A concise, practical root-cause summary telling the developer what is broken and what to check in code.
+  2. "post_text": A highly engaging, authentic LinkedIn post tailored for tech recruiters and hiring managers. It should read like a natural engineering journal entry:
+     - Place 1 or 2 primary technology hashtags within the FIRST 5 WORDS.
+     - Do NOT use explicit labels or headings.
+     - Do NOT use em-dashes.
+     - Cover what broke, the lesson, why fixing it matters, and how to approach the fix.
+     - At the VERY BOTTOM, include EXACTLY 3 hyper-specific hashtags based on the actual error/stack.
+  `;
+
+  const imagePart = {
+    inlineData: {
+      data: base64Image,
+      mimeType: "image/png",
+    },
+  };
+
+  const fallbackModels = [
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash",
+  ];
+
+  console.log("🧠 Sending browser diagnostics and screenshot to Gemini AI...");
+
+  for (const modelName of fallbackModels) {
+    try {
+      const model = genAI.getGenerativeModel({
+        model: modelName,
+        generationConfig: { responseMimeType: "application/json" },
+      });
+
+      const result = await model.generateContent([prompt, imagePart]);
+      let text = result.response.text();
+
+      text = text
+        .replace(/```json/g, "")
+        .replace(/```/g, "")
+        .trim();
+      return JSON.parse(text);
+    } catch (error) {
+      if (
+        error.message.includes("503") ||
+        error.message.includes("high demand")
+      ) {
+        console.log(
+          `⚠️ ${modelName} is busy. Falling back to the next model...`,
+        );
+        continue;
+      } else {
+        console.error(
+          `\n❌ AI Generation failed on ${modelName}:`,
+          error.message,
+        );
+        process.exit(1);
+      }
+    }
+  }
+
+  console.error(
+    "\n❌ All models are currently overloaded. Please try again later.",
+  );
+  process.exit(1);
+}

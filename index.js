@@ -7,8 +7,13 @@ import fs from "fs";
 import path from "path";
 import os from "os";
 import { getGitDiffs } from "./git-service.js";
-import { generatePost, generateMultimodalPost } from "./ai-service.js";
+import {
+  generatePost,
+  generateMultimodalPost,
+  generateBrowserPost,
+} from "./ai-service.js";
 import { captureEnvironment } from "./capture-service.js";
+import { inspectUrl } from "./browser-service.js";
 
 const configPath = path.join(os.homedir(), ".hype-cli.json");
 
@@ -110,6 +115,48 @@ program
     console.log("\n✅ LinkedIn post copied to your clipboard!");
     console.log(`📸 Raw terminal screenshot saved securely to: ${imagePath}`);
     console.log("🎉 Done! Grab your image and hit Ctrl+V on LinkedIn.");
+  });
+
+program
+  .command("inspect <url>")
+  .description(
+    "Inspect a URL with Playwright, diagnose bugs from DevTools signals, and generate a LinkedIn post",
+  )
+  .option("--headed", "Open a visible browser window so you can log in first")
+  .action(async (url, options) => {
+    if (!fs.existsSync(configPath)) {
+      console.error(
+        "\n❌ No API key found. Please run 'hype-cli auth <your-gemini-api-key>' first.\n",
+      );
+      process.exit(1);
+    }
+
+    console.log("🚀 Starting Hype-CLI Browser Inspector...");
+
+    const captureData = await inspectUrl(url, options);
+    const aiResponse = await generateBrowserPost(captureData);
+
+    const assetsDir = path.join(os.homedir(), "hype-assets");
+    if (!fs.existsSync(assetsDir)) {
+      fs.mkdirSync(assetsDir);
+    }
+    const imagePath = path.join(assetsDir, `hype-inspect-${Date.now()}.png`);
+    fs.writeFileSync(imagePath, captureData.base64Image, "base64");
+
+    console.log("\n" + "=".repeat(40));
+    console.log("🔎 DIAGNOSIS:");
+    console.log("=".repeat(40) + "\n");
+    console.log(aiResponse.diagnosis);
+
+    console.log("\n" + "=".repeat(40));
+    console.log("📝 YOUR LINKEDIN POST:");
+    console.log("=".repeat(40) + "\n");
+    console.log(aiResponse.post_text);
+    console.log("\n" + "=".repeat(40));
+
+    clipboardy.writeSync(aiResponse.post_text);
+    console.log("\n✅ LinkedIn post copied to your clipboard!");
+    console.log(`📸 Screenshot saved securely to: ${imagePath}`);
   });
 
 program.parse(process.argv);
