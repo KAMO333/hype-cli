@@ -140,8 +140,11 @@ program
     if (!fs.existsSync(assetsDir)) {
       fs.mkdirSync(assetsDir);
     }
-    const imagePath = path.join(assetsDir, `hype-inspect-${Date.now()}.png`);
+    const ts = Date.now();
+    const imagePath = path.join(assetsDir, `hype-inspect-${ts}.png`);
+    const cardPath = path.join(assetsDir, `hype-inspect-${ts}-devtools.png`);
     fs.writeFileSync(imagePath, captureData.base64Image, "base64");
+    fs.writeFileSync(cardPath, captureData.devToolsCardBase64, "base64");
 
     console.log("\n" + "=".repeat(40));
     console.log("🔎 DIAGNOSIS:");
@@ -155,8 +158,9 @@ program
     console.log("\n" + "=".repeat(40));
 
     clipboardy.writeSync(aiResponse.post_text);
+    console.log(`📸 Page screenshot saved to: ${imagePath}`);
+    console.log(`🛠️ DevTools card saved to: ${cardPath}`);
     console.log("\n✅ LinkedIn post copied to your clipboard!");
-    console.log(`📸 Screenshot saved securely to: ${imagePath}`);
   });
 
 program.parse(process.argv);
