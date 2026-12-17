@@ -176,7 +176,12 @@ export async function generateMultimodalPost({ terminalLogs, base64Image }) {
   process.exit(1);
 }
 
-export async function generateBrowserPost({ url, diagnostics, base64Image }) {
+export async function generateBrowserPost({
+  url,
+  diagnostics,
+  base64Image,
+  matchedCode = null,
+}) {
   const configPath = path.join(os.homedir(), ".hype-cli.json");
   const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
   const apiKey = config.GEMINI_API_KEY;
@@ -190,21 +195,34 @@ export async function generateBrowserPost({ url, diagnostics, base64Image }) {
 
   const genAI = new GoogleGenerativeAI(apiKey);
 
+  const codeContext = matchedCode
+    ? `
+  Matched Local Source Code:
+  - File: ${matchedCode.file} (around line ${matchedCode.line})
+  - Reason: ${matchedCode.matchReason}
+  \`\`\`
+  ${matchedCode.snippet}
+  \`\`\`
+  `
+    : "\n  No local source code matched.\n";
+
   const prompt = `
   You are a Senior Frontend Engineer and Developer Advocate.
-  Analyze the attached screenshot and redacted DevTools diagnostics captured from: ${url}
+  Analyze the attached screenshot, redacted DevTools diagnostics captured from: ${url}, and any matched local source code.
 
   Diagnostics (JSON):
   ${JSON.stringify(diagnostics, null, 2)}
+  ${codeContext}
 
-  Output MUST be a valid JSON object with exactly two keys:
-  1. "diagnosis": A concise, practical root-cause summary telling the developer what is broken and what to check in code.
+  Output MUST be a valid JSON object with exactly three keys:
+  1. "diagnosis": A concise, practical root-cause summary telling the developer what is broken and what to check in code (reference the file/line if matched).
   2. "post_text": A highly engaging, authentic LinkedIn post tailored for tech recruiters and hiring managers. It should read like a natural engineering journal entry:
      - Place 1 or 2 primary technology hashtags within the FIRST 5 WORDS.
      - Do NOT use explicit labels or headings.
      - Do NOT use em-dashes.
      - Cover what broke, the lesson, why fixing it matters, and how to approach the fix.
      - At the VERY BOTTOM, include EXACTLY 3 hyper-specific hashtags based on the actual error/stack.
+  3. "hero_snippet": If matched local source code was provided, return the single most relevant contiguous block (max 30 lines, raw code with no markdown wrappers). Otherwise return an empty string "".
   `;
 
   const imagePart = {

@@ -14,6 +14,7 @@ import {
 } from "./ai-service.js";
 import { captureEnvironment } from "./capture-service.js";
 import { inspectUrl } from "./browser-service.js";
+import { locateCulpritCode } from "./code-locator.js";
 
 const configPath = path.join(os.homedir(), ".hype-cli.json");
 
@@ -123,6 +124,14 @@ program
     "Inspect a URL with Playwright, diagnose bugs from DevTools signals, and generate a LinkedIn post",
   )
   .option("--headed", "Open a visible browser window so you can log in first")
+  .option(
+    "--code",
+    "Scan the local codebase for the culprit snippet and open it in Carbon",
+  )
+  .option(
+    "--cwd <path>",
+    "Project directory to scan when using --code (defaults to current folder)",
+  )
   .action(async (url, options) => {
     if (!fs.existsSync(configPath)) {
       console.error(
@@ -134,7 +143,27 @@ program
     console.log("🚀 Starting Hype-CLI Browser Inspector...");
 
     const captureData = await inspectUrl(url, options);
-    const aiResponse = await generateBrowserPost(captureData);
+
+    let matchedCode = null;
+    if (options.code) {
+      const targetDir = options.cwd ? path.resolve(options.cwd) : process.cwd();
+      console.log(`🔎 Scanning ${targetDir} for matching source code...`);
+      matchedCode = locateCulpritCode(captureData.diagnostics, targetDir);
+      if (matchedCode) {
+        console.log(
+          `✅ Matched ${matchedCode.file}:${matchedCode.line} (${matchedCode.matchReason})`,
+        );
+      } else {
+        console.log(
+          "ℹ️ No local source file matched the captured browser errors.",
+        );
+      }
+    }
+
+    const aiResponse = await generateBrowserPost({
+      ...captureData,
+      matchedCode,
+    });
 
     const assetsDir = path.join(os.homedir(), "hype-assets");
     if (!fs.existsSync(assetsDir)) {
@@ -161,6 +190,13 @@ program
     console.log(`📸 Page screenshot saved to: ${imagePath}`);
     console.log(`🛠️ DevTools card saved to: ${cardPath}`);
     console.log("\n✅ LinkedIn post copied to your clipboard!");
+
+    if (options.code && aiResponse.hero_snippet) {
+      console.log("📸 Opening Carbon with the matched culprit snippet...");
+      const encodedCode = encodeURIComponent(aiResponse.hero_snippet);
+      const carbonUrl = `https://carbon.now.sh/?t=vscode&l=auto&code=${encodedCode}`;
+      await open(carbonUrl);
+    }
   });
 
 program.parse(process.argv);
