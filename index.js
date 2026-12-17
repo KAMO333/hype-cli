@@ -23,7 +23,7 @@ program
   .description(
     "Automates LinkedIn technical posts by analyzing your local Git diffs",
   )
-  .version("1.0.2");
+  .version("1.0.3");
 
 program
   .command("auth <key>")

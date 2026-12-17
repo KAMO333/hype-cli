@@ -1,6 +1,6 @@
 {
   "name": "@kamo333/hype-cli",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Automates LinkedIn build-in-public posts from Git diffs, terminal captures, and live Playwright DevTools diagnostics using Gemini AI",
   "main": "index.js",
   "type": "module",
