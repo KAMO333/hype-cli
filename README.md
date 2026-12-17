@@ -12,8 +12,9 @@ Built to automate the "Build in Public" workflow, `hype-cli` analyzes your code 
 - **📸 Automated Code Snippets:** Extracts the strongest contiguous block of code (the "Hero Snippet", up to 30 lines), URL encodes it, and launches [Carbon](https://carbon.now.sh/) in your browser for a shareable image.
 - **🖥️ Multimodal Terminal Capture (`capture`):** Reads piped terminal output via `stdin` alongside a desktop screenshot to generate posts directly from build errors, test runs, or CLI output.
 - **🌐 Live Browser & DevTools Inspector (`inspect`):** Uses Playwright to navigate to public or authenticated routes (via `--headed`), collect console errors, runtime exceptions, failed network requests, `localStorage`, `sessionStorage`, and cookies, generate a concise root-cause diagnosis, and render a clean dark-mode DevTools-style error card PNG (`*-devtools.png`).
+- **🔎 Browser-to-Codebase Linking (`--code`):** Opt-in source code locator (`code-locator.js`) that maps stack traces, console error locations, and failing API pathnames back to your local project files, passes the matched snippet to Gemini for deeper diagnosis, and opens the culprit block in Carbon.
 - **📋 Frictionless DX:** Automatically copies the generated LinkedIn text directly to your OS clipboard and saves generated screenshots to `~/hype-assets/`.
-- **🛡️ Secure & Multi-Repo Safe:** Dynamically reads your local `git config user.name` at runtime to extract only _your_ commits. Your Gemini API key is stored safely in your global home directory (`~/.hype-cli.json`), isolated from your repositories. Sensitive keys in browser storage and cookies matching `/token|auth|secret|key|password|cookie|session|jwt/i` are automatically masked as `[REDACTED]` before being sent to Gemini or rendered on the DevTools card.
+- **🛡️ Secure & Multi-Repo Safe:** Dynamically reads your local `git config user.name` at runtime to extract only _your_ commits. Your Gemini API key is stored safely in your global home directory (`~/.hype-cli.json`), isolated from your repositories. Sensitive keys in browser storage and cookies matching `/token|auth|secret|key|password|cookie|session|jwt/i` are masked as `[REDACTED]` before being sent to Gemini or rendered on the DevTools card, and `--code` skips `.env` files while redacting obvious inline secret assignments.
 
 ## 🛠️ Tech Stack
 
@@ -105,16 +106,28 @@ For authenticated or protected routes, pass `--headed` to open a visible Chromiu
 hype-cli inspect https://your-app.com/login --headed
 ```
 
+To trace browser errors back to your local codebase and open the culprit snippet in Carbon, pass `--code` (and optionally `--cwd` if your terminal isn't already inside the project folder):
+
+```bash
+hype-cli inspect http://localhost:5173 --code --cwd ~/Projects/your-app
+```
+
+**Options:**
+
 - `--headed`: Launch a visible browser window so you can log in and navigate to the exact state you want to capture, then press Enter in the terminal to trigger capture.
+- `--code`: Scan the local codebase for matching file/line clues from runtime stack traces, console error locations, or failing API pathnames, send the matched snippet to Gemini, and open the culprit block in Carbon.
+- `--cwd <path>`: Project directory to scan when using `--code` (defaults to the current working directory).
 
 **Workflow:**
 
 1. Playwright attaches listeners for console errors/warnings, uncaught page errors, failed requests (status >= 400), and network-level failures before navigating.
 2. It snapshots `localStorage`, `sessionStorage`, and cookies (redacting sensitive values via `redact-utils.js`).
-3. It saves two images to `~/hype-assets/`:
+3. If `--code` is enabled, `code-locator.js` searches the target directory (skipping `node_modules`, `.git`, `dist`, `build`, and `.env*` files) for a matching source snippet and redacts obvious inline secrets.
+4. It saves two images to `~/hype-assets/`:
    - Page screenshot: `hype-inspect-<timestamp>.png`
    - DevTools-style summary card: `hype-inspect-<timestamp>-devtools.png`
-4. Gemini prints both a concise **Diagnosis** and a ready-to-post **LinkedIn Post**, copying the post to your clipboard.
+5. Gemini prints both a concise **Diagnosis** and a ready-to-post **LinkedIn Post**, copying the post to your clipboard.
+6. If `--code` matched a snippet and Gemini returned a `hero_snippet`, Carbon opens automatically in your browser.
 
 ## 📄 License
 
