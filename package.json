@@ -1,6 +1,6 @@
 {
   "name": "@kamo333/hype-cli",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Automates LinkedIn technical posts by analyzing your local Git diffs",
   "main": "index.js",
   "type": "module",
@@ -8,7 +8,10 @@
     "hype-cli": "./index.js"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "bump": "node bump-version.js patch",
+    "bump:minor": "node bump-version.js minor",
+    "bump:major": "node bump-version.js major"
   },
   "keywords": [
     "cli",

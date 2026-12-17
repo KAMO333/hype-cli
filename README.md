@@ -84,7 +84,7 @@ Pipe command output (including stderr with `2>&1`) into `hype-cli capture --term
 npm run build 2>&1 | hype-cli capture --terminal
 ```
 
-- `-t, --terminal`: Read piped terminal output via stdin and echo it to the screen before taking a desktop screenshot.
+- `-t, --terminal`: Read piped terminal output via `stdin` and echo it to the screen before taking a desktop screenshot.
 
 **Workflow:**
 
@@ -128,6 +128,31 @@ hype-cli inspect http://localhost:5173 --code --cwd ~/Projects/your-app
    - DevTools-style summary card: `hype-inspect-<timestamp>-devtools.png`
 5. Gemini prints both a concise **Diagnosis** and a ready-to-post **LinkedIn Post**, copying the post to your clipboard.
 6. If `--code` matched a snippet and Gemini returned a `hero_snippet`, Carbon opens automatically in your browser.
+
+## 🔖 Versioning & Maintenance
+
+This repository includes a lightweight `bump-version.js` script that updates the version string in both `package.json` and `index.js` together.
+
+**Manual bumps:**
+
+```bash
+npm run bump        # patch (e.g., 1.0.0 -> 1.0.1)
+npm run bump:minor  # minor (e.g., 1.0.1 -> 1.1.0)
+npm run bump:major  # major (e.g., 1.1.0 -> 2.0.0)
+```
+
+**Automatic patch bump on commit (optional local Git hook):**
+
+```bash
+cat << 'EOF' > .git/hooks/pre-commit
+#!/bin/sh
+node bump-version.js patch
+git add package.json index.js
+EOF
+chmod +x .git/hooks/pre-commit
+```
+
+Because `.git/hooks/` is local to your machine and not tracked by Git, re-run this setup after cloning the repository on a new machine.
 
 ## 📄 License
 
